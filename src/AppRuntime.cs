@@ -388,9 +388,11 @@ namespace GamepadLauncherStarter
                 case LaunchOutcome.Launched:
                     return "запущено";
                 case LaunchOutcome.AlreadyRunningShown:
-                    return "уже работает, окно развёрнуто";
+                    return "уже работает, окно показано";
                 case LaunchOutcome.AlreadyRunningSkipped:
-                    return "уже работает";
+                    return string.IsNullOrEmpty(result.Message) || result.Message == "уже запущено"
+                        ? "уже работает"
+                        : "уже работает (" + result.Message + ")";
                 case LaunchOutcome.Missing:
                     return "не найден (" + result.Message + ")";
                 case LaunchOutcome.Error:

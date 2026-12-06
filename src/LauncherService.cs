@@ -94,8 +94,19 @@ namespace GamepadLauncherStarter
                     Process[] processes = Process.GetProcessesByName(name);
                     try
                     {
-                        if (processes.Length > 0)
-                            return true;
+                        foreach (Process process in processes)
+                        {
+                            try
+                            {
+                                if (process.HasExited)
+                                    continue;
+                                if (WindowActivator.ProcessHasVisibleWindow(process.Id))
+                                    return true;
+                            }
+                            catch
+                            {
+                            }
+                        }
                     }
                     finally
                     {
@@ -131,7 +142,7 @@ namespace GamepadLauncherStarter
                     {
                         bool shown = WindowActivator.ShowAppWindow(app);
                         result.Outcome = shown ? LaunchOutcome.AlreadyRunningShown : LaunchOutcome.AlreadyRunningSkipped;
-                        result.Message = shown ? "окно развёрнуто" : "окно не найдено";
+                        result.Message = shown ? "окно показано / восстановлено" : "не удалось показать окно";
                         Logger.Info(app.Name + ": уже запущено; " + result.Message);
                     }
                     else

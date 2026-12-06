@@ -27,37 +27,34 @@ namespace GamepadLauncherStarter
                 {
                     if (TryStartUri("steam://open/main"))
                     {
-                        Logger.Info("Steam: отправлен запрос на показ главного окна.");
+                        Logger.Info("Steam: отправлен запрос на показ главного окна (для URI подтверждение активности недоступно).");
                         return true;
                     }
+                    Logger.Warn("Steam: не удалось отправить запрос на показ окна.");
                 }
 
                 string primary = LauncherService.ResolveProcessName(app);
                 string[] names = BuildProcessNames(app, primary);
-                IntPtr handle = FindBestWindow(names);
+                IntPtr handle = FindBestWindow(names, true);
                 if (handle != IntPtr.Zero)
                 {
-                    RestoreAndActivate(handle);
-                    Logger.Info("Окно развёрнуто: " + app.Name);
-                    return true;
-                }
-
-                if (string.Equals(app.Id, AppCatalog.EpicId, StringComparison.OrdinalIgnoreCase) &&
-                    !string.IsNullOrEmpty(app.ExecutablePath) && System.IO.File.Exists(app.ExecutablePath))
-                {
-                    try
+                    Logger.Info("Попытка показа окна: " + app.Name);
+                    if (RestoreAndActivate(handle))
                     {
-                        Process.Start(app.ExecutablePath);
-                        Logger.Info("Epic Games: окно не найдено, выполнен повторный запуск для активации.");
+                        Logger.Info("Окно показано: " + app.Name);
                         return true;
                     }
-                    catch (Exception ex)
-                    {
-                        Logger.Warn("Epic Games: не удалось активировать окно повторным запуском: " + ex.Message);
-                    }
+                    Logger.Warn("Не удалось показать окно: " + app.Name + " (не подтверждено, что окно стало активным).");
+                }
+                else
+                {
+                    Logger.Info("Видимое окно не найдено: " + app.Name);
                 }
 
-                Logger.Warn("Окно приложения не найдено: " + app.Name);
+                if (TryRestoreByRelaunch(app))
+                    return true;
+
+                Logger.Warn("Не удалось показать окно: " + app.Name);
                 return false;
             }
             catch (Exception ex)
@@ -65,6 +62,87 @@ namespace GamepadLauncherStarter
                 Logger.Error("Ошибка при показе окна приложения " + app.Name, ex);
                 return false;
             }
+        }
+
+        private static bool TryRestoreByRelaunch(AppEntry app)
+        {
+            bool isEpic = string.Equals(app.Id, AppCatalog.EpicId, StringComparison.OrdinalIgnoreCase);
+            if (!app.BuiltIn && !isEpic)
+                return false;
+
+            if (!string.IsNullOrEmpty(app.ExecutablePath) && System.IO.File.Exists(app.ExecutablePath))
+            {
+                try
+                {
+                    ProcessStartInfo info = new ProcessStartInfo();
+                    info.FileName = app.ExecutablePath;
+                    info.Arguments = app.Arguments ?? "";
+                    info.UseShellExecute = true;
+                    Process.Start(info);
+                    Logger.Info(app.Name + ": выполнен повторный запуск для восстановления окна.");
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn(app.Name + ": не удалось выполнить повторный запуск: " + ex.Message);
+                }
+            }
+
+            if (isEpic)
+            {
+                if (TryStartUri("com.epicgames.launcher://apps"))
+                {
+                    Logger.Info("Epic Games: отправлен запрос com.epicgames.launcher://apps для восстановления окна.");
+                    return true;
+                }
+                Logger.Warn("Epic Games: не удалось отправить URI для восстановления окна.");
+            }
+
+            return false;
+        }
+
+        public static bool ProcessHasVisibleWindow(int processId)
+        {
+            bool found = false;
+            EnumWindowsProc callback = delegate(IntPtr handle, IntPtr parameter)
+            {
+                try
+                {
+                    uint pid;
+                    GetWindowThreadProcessId(handle, out pid);
+                    if ((int)pid != processId)
+                        return true;
+                    long extendedStyle = GetWindowLong(handle, GWL_EXSTYLE);
+                    if ((extendedStyle & WS_EX_TOOLWINDOW) != 0)
+                        return true;
+                    if (GetWindow(handle, GW_OWNER) != IntPtr.Zero)
+                        return true;
+                    if (GetWindowTextLength(handle) <= 0)
+                        return true;
+                    if (!IsWindowVisible(handle))
+                        return true;
+                    RECT rectangle;
+                    GetWindowRect(handle, out rectangle);
+                    if (rectangle.Right - rectangle.Left <= 0 || rectangle.Bottom - rectangle.Top <= 0)
+                        return true;
+                    found = true;
+                    return false;
+                }
+                catch
+                {
+                    return true;
+                }
+            };
+
+            try
+            {
+                EnumWindows(callback, IntPtr.Zero);
+                GC.KeepAlive(callback);
+            }
+            catch
+            {
+            }
+            return found;
         }
 
         public static void ScheduleMinimize(string processName, int timeoutMs)
@@ -86,7 +164,7 @@ namespace GamepadLauncherStarter
                         return;
                     }
 
-                    IntPtr handle = FindBestWindow(names);
+                    IntPtr handle = FindBestWindow(names, true);
                     if (handle != IntPtr.Zero && IsWindowVisible(handle) && !IsIconic(handle))
                     {
                         ShowWindow(handle, SW_MINIMIZE);
@@ -184,7 +262,7 @@ namespace GamepadLauncherStarter
             return result.ToArray();
         }
 
-        private static IntPtr FindBestWindow(string[] processNames)
+        private static IntPtr FindBestWindow(string[] processNames, bool requireVisible)
         {
             if (processNames == null || processNames.Length == 0)
                 return IntPtr.Zero;
@@ -245,14 +323,15 @@ namespace GamepadLauncherStarter
                     GetWindowRect(handle, out rectangle);
                     long width = Math.Max(0, rectangle.Right - rectangle.Left);
                     long height = Math.Max(0, rectangle.Bottom - rectangle.Top);
-                    long area = width * height;
+                    if (width <= 0 || height <= 0)
+                        return true;
 
                     bool visible = IsWindowVisible(handle);
+                    if (requireVisible && !visible)
+                        return true;
                     bool iconic = IsIconic(handle);
 
-                    long score = area + 10000;
-                    if (visible)
-                        score += 1000000;
+                    long score = width * height + 10000;
                     if (!iconic)
                         score += 100000;
 
@@ -280,7 +359,7 @@ namespace GamepadLauncherStarter
             return bestHandle;
         }
 
-        private static void RestoreAndActivate(IntPtr handle)
+        private static bool RestoreAndActivate(IntPtr handle)
         {
             try
             {
@@ -307,16 +386,33 @@ namespace GamepadLauncherStarter
                     BringWindowToTop(handle);
                     SetForegroundWindow(handle);
                     SwitchToThisWindow(handle, true);
+                    SetForegroundWindow(handle);
                 }
                 finally
                 {
                     if (attached)
                         AttachThreadInput(foregroundThread, currentThread, false);
                 }
+
+                if (!IsWindowVisible(handle))
+                    return false;
+
+                IntPtr active = GetForegroundWindow();
+                if (active == IntPtr.Zero)
+                    return false;
+                if (active == handle)
+                    return true;
+
+                uint activePid;
+                uint targetPid;
+                GetWindowThreadProcessId(active, out activePid);
+                GetWindowThreadProcessId(handle, out targetPid);
+                return activePid != 0 && activePid == targetPid;
             }
             catch (Exception ex)
             {
                 Logger.Warn("Не удалось активировать окно: " + ex.Message);
+                return false;
             }
         }
 

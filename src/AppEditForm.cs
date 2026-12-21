@@ -199,7 +199,8 @@ namespace GamepadLauncherStarter
             using (OpenFileDialog dialog = new OpenFileDialog())
             {
                 dialog.Title = "Выберите файл";
-                dialog.Filter = "Программы (*.exe)|*.exe|Скрипты и ярлыки (*.bat;*.cmd;*.ps1;*.lnk)|*.bat;*.cmd;*.ps1;*.lnk|Все файлы (*.*)|*.*";
+                dialog.Filter = "Поддерживаемые файлы (*.exe;*.bat;*.cmd;*.ps1;*.lnk)|*.exe;*.bat;*.cmd;*.ps1;*.lnk|Программы (*.exe)|*.exe|Скрипты и ярлыки (*.bat;*.cmd;*.ps1;*.lnk)|*.bat;*.cmd;*.ps1;*.lnk|Все файлы (*.*)|*.*";
+                dialog.FilterIndex = 1;
                 dialog.CheckFileExists = true;
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                     return;
@@ -268,6 +269,24 @@ namespace GamepadLauncherStarter
                 catch
                 {
                 }
+            }
+
+            bool isExe = false;
+            try
+            {
+                isExe = string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+            }
+            if (process.Length == 0 && path.Length > 0 && !isExe)
+            {
+                DialogResult answer = MessageBox.Show(this,
+                    "Имя процесса не указано. Для .bat/.cmd/.ps1/.lnk программа не сможет проверить, запущено ли приложение, и может запускать его повторно.\n\n" +
+                    "Укажите процесс, который запускает скрипт (например, winws). Сохранить без имени процесса?",
+                    "Проверка", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (answer != DialogResult.Yes)
+                    return;
             }
 
             _entry.Name = name;

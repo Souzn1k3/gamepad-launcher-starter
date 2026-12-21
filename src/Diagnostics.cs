@@ -91,6 +91,7 @@ namespace GamepadLauncherStarter
                                               "; существует: " + exists);
                             report.AppendLine("    процесс: " + LauncherService.ResolveProcessName(app) + "; запущен: " + running);
                             report.AppendLine("    режим: " + app.LaunchMode + "; разворачивать окно: " + app.ShowWindowIfRunning);
+                            report.AppendLine("    админ: " + app.RunAsAdministrator + "; проверка запуска: " + app.DetectionMode + "; окно при запуске: " + app.StartWindowStyle);
                             report.AppendLine("    аргументы: " + (app.Arguments ?? ""));
                             report.AppendLine("    аргументы (свёрнуто): " + (app.MinimizedArguments ?? ""));
                         }

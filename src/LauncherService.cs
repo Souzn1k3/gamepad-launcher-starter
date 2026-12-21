@@ -42,7 +42,8 @@ namespace GamepadLauncherStarter
             {
                 try
                 {
-                    return Path.GetFileNameWithoutExtension(app.ExecutablePath);
+                    if (string.Equals(Path.GetExtension(app.ExecutablePath), ".exe", StringComparison.OrdinalIgnoreCase))
+                        return Path.GetFileNameWithoutExtension(app.ExecutablePath);
                 }
                 catch
                 {
@@ -87,6 +88,10 @@ namespace GamepadLauncherStarter
 
         public static bool IsRunning(AppEntry app)
         {
+            if (app == null)
+                return false;
+
+            bool processOnly = app.DetectionMode == DetectionMode.ProcessOnly;
             foreach (string name in GetProcessNames(app))
             {
                 try
@@ -100,7 +105,7 @@ namespace GamepadLauncherStarter
                             {
                                 if (process.HasExited)
                                     continue;
-                                if (WindowActivator.ProcessHasVisibleWindow(process.Id))
+                                if (processOnly || WindowActivator.ProcessHasVisibleWindow(process.Id))
                                     return true;
                             }
                             catch
@@ -138,7 +143,13 @@ namespace GamepadLauncherStarter
                 bool running = IsRunning(app);
                 if (running)
                 {
-                    if (app.ShowWindowIfRunning)
+                    if (app.DetectionMode == DetectionMode.ProcessOnly)
+                    {
+                        result.Outcome = LaunchOutcome.AlreadyRunningSkipped;
+                        result.Message = "уже запущено (процесс)";
+                        Logger.Info(app.Name + ": уже запущено (обнаружен процесс), окно не трогаю.");
+                    }
+                    else if (app.ShowWindowIfRunning)
                     {
                         bool shown = WindowActivator.ShowAppWindow(app);
                         result.Outcome = shown ? LaunchOutcome.AlreadyRunningShown : LaunchOutcome.AlreadyRunningSkipped;
@@ -177,6 +188,9 @@ namespace GamepadLauncherStarter
                 info.FileName = app.ExecutablePath;
                 info.Arguments = arguments;
                 info.UseShellExecute = true;
+                info.WindowStyle = ToProcessWindowStyle(app.StartWindowStyle);
+                if (app.RunAsAdministrator)
+                    info.Verb = "runas";
                 try
                 {
                     string directory = Path.GetDirectoryName(app.ExecutablePath);
@@ -187,11 +201,27 @@ namespace GamepadLauncherStarter
                 {
                 }
 
-                Process.Start(info);
+                try
+                {
+                    Process.Start(info);
+                }
+                catch (System.ComponentModel.Win32Exception ex)
+                {
+                    if (ex.NativeErrorCode == 1223)
+                    {
+                        Logger.Warn(app.Name + ": запуск от администратора отклонён пользователем (UAC).");
+                        result.Outcome = LaunchOutcome.Error;
+                        result.Message = "запуск от администратора отклонён (UAC)";
+                        return result;
+                    }
+                    throw;
+                }
+
                 Logger.Info("Запущено: " + app.Name + " | " + app.ExecutablePath +
+                            (app.RunAsAdministrator ? " | от администратора" : "") +
                             (string.IsNullOrEmpty(arguments) ? "" : " | аргументы: " + arguments));
 
-                if (app.LaunchMode == LaunchMode.Minimized)
+                if (app.LaunchMode == LaunchMode.Minimized && !app.RunAsAdministrator)
                 {
                     string processName = ResolveProcessName(app);
                     if (!string.IsNullOrEmpty(processName))
@@ -209,6 +239,15 @@ namespace GamepadLauncherStarter
                 result.Message = ex.Message;
                 return result;
             }
+        }
+
+        private static ProcessWindowStyle ToProcessWindowStyle(StartWindowStyle style)
+        {
+            if (style == StartWindowStyle.Minimized)
+                return ProcessWindowStyle.Minimized;
+            if (style == StartWindowStyle.Hidden)
+                return ProcessWindowStyle.Hidden;
+            return ProcessWindowStyle.Normal;
         }
 
         private static string[] SplitProcessNames(string value)

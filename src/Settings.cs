@@ -18,6 +18,19 @@ namespace GamepadLauncherStarter
         DoNothingIfAnyRunning = 1
     }
 
+    public enum DetectionMode
+    {
+        VisibleWindow = 0,
+        ProcessOnly = 1
+    }
+
+    public enum StartWindowStyle
+    {
+        Normal = 0,
+        Minimized = 1,
+        Hidden = 2
+    }
+
     [XmlRoot("GamepadLauncherStarterSettings")]
     public class AppSettings
     {
@@ -69,6 +82,9 @@ namespace GamepadLauncherStarter
         public string ProcessName = "";
         public LaunchMode LaunchMode = LaunchMode.Normal;
         public bool ShowWindowIfRunning = true;
+        public bool RunAsAdministrator;
+        public DetectionMode DetectionMode = DetectionMode.VisibleWindow;
+        public StartWindowStyle StartWindowStyle = StartWindowStyle.Normal;
         public bool BuiltIn;
 
         public AppEntry Clone()
@@ -225,7 +241,8 @@ namespace GamepadLauncherStarter
                 {
                     try
                     {
-                        entry.ProcessName = Path.GetFileNameWithoutExtension(entry.ExecutablePath);
+                        if (string.Equals(Path.GetExtension(entry.ExecutablePath), ".exe", StringComparison.OrdinalIgnoreCase))
+                            entry.ProcessName = Path.GetFileNameWithoutExtension(entry.ExecutablePath);
                     }
                     catch
                     {

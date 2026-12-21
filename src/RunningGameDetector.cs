@@ -74,7 +74,7 @@ namespace GamepadLauncherStarter
             "rtss", "rtssharedmemory", "radeonsoftware", "amdow", "nvcontainer", "nvsphelper64",
             "nvidia overlay", "nvidia share", "nvshare", "obs", "obs64", "obs32",
             "telegram", "telegramdesktop", "msiafterburner", "overwolf", "overwolfbrowser",
-            "gamebarft", "xboxgamebarwidgets"
+            "gamebarft", "xboxgamebarwidgets", "winws"
         };
 
         private static readonly object RootCacheLock = new object();

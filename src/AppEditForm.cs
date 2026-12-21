@@ -14,7 +14,10 @@ namespace GamepadLauncherStarter
         private readonly TextBox _txtArguments;
         private readonly TextBox _txtMinimizedArguments;
         private readonly ComboBox _cmbMode;
+        private readonly ComboBox _cmbStartWindowStyle;
+        private readonly ComboBox _cmbDetectionMode;
         private readonly CheckBox _chkEnabled;
+        private readonly CheckBox _chkRunAsAdmin;
         private readonly CheckBox _chkShowWindow;
 
         public AppEntry Result { get; private set; }
@@ -32,8 +35,8 @@ namespace GamepadLauncherStarter
             MinimizeBox = false;
             MaximizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(660, 480);
-            MinimumSize = new Size(560, 430);
+            ClientSize = new Size(660, 570);
+            MinimumSize = new Size(560, 500);
             Icon = AppIcon.Get();
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
@@ -44,8 +47,8 @@ namespace GamepadLauncherStarter
             table.ColumnCount = 2;
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 165));
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            table.RowCount = 11;
-            for (int i = 0; i < 10; i++)
+            table.RowCount = 15;
+            for (int i = 0; i < 14; i++)
                 table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
@@ -55,7 +58,10 @@ namespace GamepadLauncherStarter
             _txtArguments = new TextBox();
             _txtMinimizedArguments = new TextBox();
             _cmbMode = new ComboBox();
+            _cmbStartWindowStyle = new ComboBox();
+            _cmbDetectionMode = new ComboBox();
             _chkEnabled = new CheckBox();
+            _chkRunAsAdmin = new CheckBox();
             _chkShowWindow = new CheckBox();
 
             AddField(table, 0, "Название:", _txtName);
@@ -78,7 +84,7 @@ namespace GamepadLauncherStarter
             pathPanel.Controls.Add(_txtPath);
             pathPanel.Controls.Add(browse);
             table.Controls.Add(pathPanel, 1, 2);
-            AddLabel(table, 2, "Путь к .exe:");
+            AddLabel(table, 2, "Путь к файлу:");
 
             AddField(table, 3, "Имя процесса:", _txtProcess);
             AddField(table, 4, "Аргументы:", _txtArguments);
@@ -89,7 +95,8 @@ namespace GamepadLauncherStarter
             hint.MaximumSize = new Size(470, 0);
             hint.ForeColor = Color.Gray;
             hint.Text = "Имя процесса — без .exe. Для встроенных пресетов путь можно не указывать: он определится автоматически. " +
-                        "Аргументы для свёрнутого запуска можно оставить пустыми — тогда будут использованы обычные.";
+                        "Аргументы для свёрнутого запуска можно оставить пустыми — тогда будут использованы обычные. " +
+                        "Для .bat/.cmd укажите процесс, который они запускают (например, winws).";
             hint.Margin = new Padding(0, 2, 0, 8);
             table.Controls.Add(hint, 1, 6);
             table.SetColumnSpan(hint, 1);
@@ -103,18 +110,43 @@ namespace GamepadLauncherStarter
             table.Controls.Add(_cmbMode, 1, 7);
             AddLabel(table, 7, "Режим запуска:");
 
+            _cmbStartWindowStyle.DropDownStyle = ComboBoxStyle.DropDownList;
+            _cmbStartWindowStyle.Width = 330;
+            _cmbStartWindowStyle.Anchor = AnchorStyles.Left;
+            _cmbStartWindowStyle.Items.Add("Обычное");
+            _cmbStartWindowStyle.Items.Add("Свёрнутое");
+            _cmbStartWindowStyle.Items.Add("Скрытое");
+            _cmbStartWindowStyle.Margin = new Padding(0, 3, 0, 3);
+            table.Controls.Add(_cmbStartWindowStyle, 1, 8);
+            AddLabel(table, 8, "Окно при запуске:");
+
+            _chkRunAsAdmin.Text = "Запускать от имени администратора (запрос UAC)";
+            _chkRunAsAdmin.AutoSize = true;
+            _chkRunAsAdmin.Margin = new Padding(0, 4, 0, 4);
+            table.Controls.Add(_chkRunAsAdmin, 1, 9);
+
+            _cmbDetectionMode.DropDownStyle = ComboBoxStyle.DropDownList;
+            _cmbDetectionMode.Width = 330;
+            _cmbDetectionMode.Anchor = AnchorStyles.Left;
+            _cmbDetectionMode.Items.Add("По видимому окну процесса");
+            _cmbDetectionMode.Items.Add("Только по процессу (без окна)");
+            _cmbDetectionMode.Margin = new Padding(0, 3, 0, 3);
+            table.Controls.Add(_cmbDetectionMode, 1, 10);
+            AddLabel(table, 10, "Проверка запуска:");
+
             _chkShowWindow.Text = "Разворачивать окно, если приложение уже запущено";
             _chkShowWindow.AutoSize = true;
             _chkShowWindow.Margin = new Padding(0, 4, 0, 4);
-            table.Controls.Add(_chkShowWindow, 1, 8);
+            table.Controls.Add(_chkShowWindow, 1, 11);
 
             Label secondHint = new Label();
             secondHint.AutoSize = true;
             secondHint.MaximumSize = new Size(640, 0);
             secondHint.ForeColor = Color.Gray;
-            secondHint.Text = "Программа никогда не закрывает игры и другие запущенные приложения.";
+            secondHint.Text = "«Только по процессу» — для фоновых программ (например, winws): окно не разворачивается. " +
+                              "Программа никогда не закрывает игры и другие запущенные приложения.";
             secondHint.Margin = new Padding(0, 6, 0, 0);
-            table.Controls.Add(secondHint, 1, 9);
+            table.Controls.Add(secondHint, 1, 12);
 
             Panel buttonPanel = new Panel();
             buttonPanel.Dock = DockStyle.Bottom;
@@ -149,8 +181,16 @@ namespace GamepadLauncherStarter
             _txtMinimizedArguments.Text = _entry.MinimizedArguments;
             _chkEnabled.Checked = _entry.Enabled;
             _chkShowWindow.Checked = _entry.ShowWindowIfRunning;
+            _chkRunAsAdmin.Checked = _entry.RunAsAdministrator;
             _cmbMode.SelectedIndex = _entry.LaunchMode == LaunchMode.Minimized ? 1 : 0;
+            _cmbStartWindowStyle.SelectedIndex = _entry.StartWindowStyle == StartWindowStyle.Minimized ? 1 : (_entry.StartWindowStyle == StartWindowStyle.Hidden ? 2 : 0);
+            _cmbDetectionMode.SelectedIndex = _entry.DetectionMode == DetectionMode.ProcessOnly ? 1 : 0;
+            _chkShowWindow.Enabled = _cmbDetectionMode.SelectedIndex == 0;
 
+            _cmbDetectionMode.SelectedIndexChanged += delegate
+            {
+                _chkShowWindow.Enabled = _cmbDetectionMode.SelectedIndex == 0;
+            };
             browse.Click += OnBrowse;
         }
 
@@ -158,8 +198,8 @@ namespace GamepadLauncherStarter
         {
             using (OpenFileDialog dialog = new OpenFileDialog())
             {
-                dialog.Title = "Выберите исполняемый файл";
-                dialog.Filter = "Программы (*.exe)|*.exe|Все файлы (*.*)|*.*";
+                dialog.Title = "Выберите файл";
+                dialog.Filter = "Программы (*.exe)|*.exe|Скрипты и ярлыки (*.bat;*.cmd;*.ps1;*.lnk)|*.bat;*.cmd;*.ps1;*.lnk|Все файлы (*.*)|*.*";
                 dialog.CheckFileExists = true;
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                     return;
@@ -178,7 +218,18 @@ namespace GamepadLauncherStarter
 
                 _txtPath.Text = dialog.FileName;
                 if (oldProcess.Length == 0 || string.Equals(oldProcess, oldDerived, StringComparison.OrdinalIgnoreCase))
-                    _txtProcess.Text = Path.GetFileNameWithoutExtension(dialog.FileName);
+                {
+                    string newProcess = "";
+                    try
+                    {
+                        if (string.Equals(Path.GetExtension(dialog.FileName), ".exe", StringComparison.OrdinalIgnoreCase))
+                            newProcess = Path.GetFileNameWithoutExtension(dialog.FileName);
+                    }
+                    catch
+                    {
+                    }
+                    _txtProcess.Text = newProcess;
+                }
             }
         }
 
@@ -208,7 +259,16 @@ namespace GamepadLauncherStarter
 
             string process = _txtProcess.Text.Trim();
             if (process.Length == 0 && path.Length > 0)
-                process = Path.GetFileNameWithoutExtension(path);
+            {
+                try
+                {
+                    if (string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase))
+                        process = Path.GetFileNameWithoutExtension(path);
+                }
+                catch
+                {
+                }
+            }
 
             _entry.Name = name;
             _entry.Enabled = _chkEnabled.Checked;
@@ -218,6 +278,10 @@ namespace GamepadLauncherStarter
             _entry.MinimizedArguments = _txtMinimizedArguments.Text;
             _entry.LaunchMode = _cmbMode.SelectedIndex == 1 ? LaunchMode.Minimized : LaunchMode.Normal;
             _entry.ShowWindowIfRunning = _chkShowWindow.Checked;
+            _entry.RunAsAdministrator = _chkRunAsAdmin.Checked;
+            _entry.StartWindowStyle = _cmbStartWindowStyle.SelectedIndex == 1 ? StartWindowStyle.Minimized
+                : (_cmbStartWindowStyle.SelectedIndex == 2 ? StartWindowStyle.Hidden : StartWindowStyle.Normal);
+            _entry.DetectionMode = _cmbDetectionMode.SelectedIndex == 1 ? DetectionMode.ProcessOnly : DetectionMode.VisibleWindow;
 
             Result = _entry;
             DialogResult = DialogResult.OK;

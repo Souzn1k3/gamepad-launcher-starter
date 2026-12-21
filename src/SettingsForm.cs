@@ -461,11 +461,23 @@ namespace GamepadLauncherStarter
                     else if (!File.Exists(pathText))
                         pathText = pathText + " (не найден)";
 
+                    string modeText = app.StartWindowStyle == StartWindowStyle.Minimized
+                        ? "Свёрнуто"
+                        : (app.StartWindowStyle == StartWindowStyle.Hidden
+                            ? "Скрыто"
+                            : (app.LaunchMode == LaunchMode.Minimized ? "Свёрнуто" : "Окно"));
+                    if (app.RunAsAdministrator)
+                        modeText += " (админ)";
+
+                    string runningText = app.DetectionMode == DetectionMode.ProcessOnly
+                        ? "Только процесс"
+                        : (app.ShowWindowIfRunning ? "Развернуть" : "Не трогать");
+
                     ListViewItem item = new ListViewItem(app.Name);
                     item.SubItems.Add(pathText);
                     item.SubItems.Add(LauncherService.ResolveProcessName(app));
-                    item.SubItems.Add(app.LaunchMode == LaunchMode.Minimized ? "Свёрнуто" : "Окно");
-                    item.SubItems.Add(app.ShowWindowIfRunning ? "Развернуть" : "Не трогать");
+                    item.SubItems.Add(modeText);
+                    item.SubItems.Add(runningText);
                     item.Tag = app;
                     item.Checked = app.Enabled;
                     item.ForeColor = app.Enabled ? SystemColors.ControlText : Color.Gray;
@@ -792,6 +804,8 @@ namespace GamepadLauncherStarter
                     unavailable.Add(app.Name + " — путь не указан");
                 else if (!File.Exists(app.ExecutablePath))
                     unavailable.Add(app.Name + " — файл не найден");
+                else if (app.DetectionMode == DetectionMode.ProcessOnly && string.IsNullOrEmpty(app.ProcessName) && !app.BuiltIn)
+                    unavailable.Add(app.Name + " — не указано имя процесса для проверки");
             }
 
             if (!_working.TrayOnly && unavailable.Count > 0)
